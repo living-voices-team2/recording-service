@@ -22,6 +22,12 @@ public class SecurityConfig {
         return http
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/actuator/health/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/recordings")
+                                .hasRole("committee")
+                        .requestMatchers(HttpMethod.PUT, "/recordings/*/consent")
+                                .hasRole("committee")
+                        .requestMatchers(HttpMethod.GET, "/recordings/*")
+                                .hasAnyRole("learner", "committee")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 ->
                         oauth2.jwt(Customizer.withDefaults()))
