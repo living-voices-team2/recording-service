@@ -1,9 +1,14 @@
-
 server:
   port: 9001
   shutdown: graceful
 
 spring:
+  cloud:
+    stream:
+      output-bindings: recordingRegistered
+      bindings:
+        recordingRegistered-out-0:
+          destination: recording-registered
   mvc:
     problemdetails:
       enabled: true
