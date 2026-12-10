@@ -27,7 +27,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/recordings/*/consent")
                                 .hasRole("committee")
                         .requestMatchers(HttpMethod.GET, "/recordings/*")
-                                .hasAnyRole("learner", "committee")
+                                .hasAnyRole("learner", "committee", "transcriber", "translator")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 ->
                         oauth2.jwt(Customizer.withDefaults()))

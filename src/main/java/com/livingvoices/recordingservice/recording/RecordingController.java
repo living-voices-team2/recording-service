@@ -21,7 +21,7 @@ public class RecordingController {
     @ResponseStatus(HttpStatus.CREATED)
     Recording register(@Valid @RequestBody NewRecording request, @AuthenticationPrincipal Jwt jwt) {
 
-        return service.register(request.title(), request.language(), request.consentGranted(), request.isPublic(), jwt.getClaimAsString("preferred_username"));
+        return service.register(request.title(), request.languageId(), request.recording(), request.consentGranted(), request.isPublic(), jwt.getClaimAsString("preferred_username"));
     }
 
     @GetMapping("{id}")
