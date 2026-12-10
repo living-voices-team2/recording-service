@@ -32,7 +32,8 @@ class RecordingControllerMvcTests {
     private final String recording = """
         {
             "title": "Story",
-            "language": "Spanish",
+            "languageId": "1",
+            "recording": "SGVsbG8=",
             "consentGranted": true,
             "isPublic": true
         }
@@ -58,7 +59,7 @@ class RecordingControllerMvcTests {
     void whenGetRecordingThen200() throws Exception {
         when(service.getRecording(1L, false))
                 .thenReturn(new Recording(
-                        1L, "Story", "Spanish", true, true, "committee1", 1));
+                        1L, "Story", 1L,new byte[]{1, 2,3}, true, true, "committee1", 1));
 
         mockMvc.perform(get("/recordings/1")
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_learner"))))

@@ -15,6 +15,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import org.junit.jupiter.api.BeforeEach;
+
 @DataJdbcTest
 @AutoConfigureTestDatabase(
         replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -33,15 +35,29 @@ class RecordingRepositoryTests {
     @Autowired
     RecordingService service;
 
+    @Autowired
+LanguageRepository languageRepository;
+
+private Long languageId;
+
+private final byte[] recordingData = {1, 2, 3};
+
+@BeforeEach
+void setupLanguage() {
+    languageId = languageRepository.save(
+            new Language(null, "Spanish")).id();
+}
+
     @Test
     void registerRecording() {
         var recording = service.register(
-                "Story", "Spanish", true, true, "committee1");
+                "Story", languageId, recordingData, true, true, "committee1");
 
         var saved = repository.findById(recording.id()).orElseThrow();
 
         assertThat(saved.title()).isEqualTo("Story");
-        assertThat(saved.language()).isEqualTo("Spanish");
+        assertThat(saved.languageId()).isEqualTo(languageId);
+        assertThat(saved.recording()).isEqualTo(recordingData);
         assertThat(saved.owner()).isEqualTo("committee1");
         assertThat(saved.consentGranted()).isTrue();
         assertThat(saved.isPublic()).isTrue();
@@ -50,7 +66,7 @@ class RecordingRepositoryTests {
     @Test
     void recordingAccess() {
         var recording = service.register(
-                "Story", "Spanish", true, true, "committee1");
+                "Story", languageId, recordingData, true, true, "committee1");
 
         assertThat(service.getRecording(recording.id(), false))
                 .isNotNull();
@@ -80,7 +96,7 @@ class RecordingRepositoryTests {
     @Test
     void onlyOwnerCanUpdateConsent() {
         var recording = service.register(
-                "Story", "Spanish", true, true, "committee1");
+                "Story", languageId, recordingData, true, true, "committee1");
 
         assertThatThrownBy(() ->
                 service.updateConsent(
@@ -91,23 +107,24 @@ class RecordingRepositoryTests {
 
         assertThat(saved.consentGranted()).isTrue();
         assertThat(saved.isPublic()).isTrue();
+        assertThat(saved.recording()).containsExactly(recordingData);
     }
 
     @Test
     void conflictingUpdate() {
         var recording = repository.save(Recording.register(
-                "Story", "Spanish", true, true, "committee1"));
+                "Story", languageId, recordingData, true, true, "committee1"));
 
         var first = repository.findById(recording.id()).orElseThrow();
         var second = repository.findById(recording.id()).orElseThrow();
 
         repository.save(new Recording(
-                first.id(), first.title(), first.language(),
+                first.id(), first.title(), first.languageId(), first.recording(),
                 false, false, first.owner(), first.version()));
 
         assertThatThrownBy(() ->
                 repository.save(new Recording(
-                        second.id(), second.title(), second.language(),
+                        second.id(), second.title(), second.languageId(), second.recording(),
                         true, false, second.owner(), second.version())))
                 .isInstanceOf(OptimisticLockingFailureException.class);
     }
