@@ -57,13 +57,17 @@ class RecordingControllerMvcTests {
 
     @Test
     void whenGetRecordingThen200() throws Exception {
-        when(service.getRecording(1L, false))
-                .thenReturn(new Recording(
-                        1L, "Story", 1L,new byte[]{1, 2,3}, true, true, "committee1", 1));
+        when(service.getRecording(1L, false, "learner1"))
+            .thenReturn(new Recording(
+                1L, "Story", 1L, new byte[]{1, 2, 3},
+                true, true, "committee1", 1));
 
         mockMvc.perform(get("/recordings/1")
-                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_learner"))))
-                .andExpect(status().isOk());
+            .with(jwt()
+                .jwt(j -> j.claim("preferred_username", "learner1"))
+                .authorities(new SimpleGrantedAuthority("ROLE_learner"))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(1));
     }
 
     @Test
@@ -93,13 +97,15 @@ class RecordingControllerMvcTests {
 
     @Test
     void whenRecordingNotFoundThen404() throws Exception {
-        when(service.getRecording(999L, false))
-                .thenThrow(new RecordingNotFoundException(999L));
+        when(service.getRecording(999L, false, "learner1"))
+            .thenThrow(new RecordingNotFoundException(999L));
 
         mockMvc.perform(get("/recordings/999")
-                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_learner"))))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.status").value(404));
+            .with(jwt()
+                .jwt(j -> j.claim("preferred_username", "learner1"))
+                .authorities(new SimpleGrantedAuthority("ROLE_learner"))))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.status").value(404));
     }
 
     @Test
