@@ -24,23 +24,32 @@ import org.junit.jupiter.api.BeforeEach;
 @Import(RecordingService.class)
 class RecordingRepositoryTests {
 
-    @Container
-    @ServiceConnection
-    static PostgreSQLContainer<?> postgres =
-            new PostgreSQLContainer<>("postgres:17");
+@Container
+@ServiceConnection
+static PostgreSQLContainer<?> postgres =
+        new PostgreSQLContainer<>("postgres:17");
 
-    @Autowired
-    RecordingRepository repository;
+@Autowired
+RecordingRepository repository;
 
-    @Autowired
-    RecordingService service;
+@Autowired
+RecordingService service;
 
-    @Autowired
+@Autowired
 LanguageRepository languageRepository;
 
 private Long languageId;
 
 private final byte[] recordingData = {1, 2, 3};
+
+@Autowired
+CommunityRepository communityRepository;
+
+@Autowired
+CommunityUserRepository communityUserRepository;
+
+@Autowired
+RecordingCommunityRepository recordingCommunityRepository;
 
 @BeforeEach
 void setupLanguage() {
@@ -68,28 +77,28 @@ void setupLanguage() {
         var recording = service.register(
                 "Story", languageId, recordingData, true, true, "committee1");
 
-        assertThat(service.getRecording(recording.id(), false))
+        assertThat(service.getRecording(recording.id(), false, "learner1"))
                 .isNotNull();
 
         service.updateConsent(
                 recording.id(), true, false, "committee1");
 
         assertThatThrownBy(() ->
-                service.getRecording(recording.id(), false))
+                service.getRecording(recording.id(), false, "learner1"))
                 .isInstanceOf(AccessDeniedException.class);
 
-        assertThat(service.getRecording(recording.id(), true))
+        assertThat(service.getRecording(recording.id(), true, "committee1"))
                 .isNotNull();
 
         service.updateConsent(
                 recording.id(), false, false, "committee1");
 
         assertThatThrownBy(() ->
-                service.getRecording(recording.id(), true))
+                service.getRecording(recording.id(), true, "committee1"))
                 .isInstanceOf(AccessDeniedException.class);
 
         assertThatThrownBy(() ->
-                service.getRecording(recording.id(), false))
+                service.getRecording(recording.id(), false, "learner1"))
                 .isInstanceOf(AccessDeniedException.class);
     }
 
@@ -128,4 +137,41 @@ void setupLanguage() {
                         true, false, second.owner(), second.version())))
                 .isInstanceOf(OptimisticLockingFailureException.class);
     }
+
+    @Test
+    void communityAccess() {
+    var community = communityRepository.save(
+            new Community(null, "Spanish Community"));
+
+    var recording = service.register("Story", languageId, recordingData, true, false, "committee1");
+
+    communityUserRepository.save(
+            new CommunityUser(null, community.id(), "transcriber1"));
+
+    var relationship = recordingCommunityRepository.save(
+            new RecordingCommunity(null, recording.id(), community.id(), "APPROVED"));
+
+    assertThat(service.getRecording(
+            recording.id(), false, "transcriber1"))
+            .isNotNull();
+
+    assertThatThrownBy(() -> service.getRecording(
+            recording.id(), false, "translator1"))
+            .isInstanceOf(AccessDeniedException.class);
+
+    recordingCommunityRepository.save(
+            new RecordingCommunity(relationship.id(), recording.id(), community.id(), "REVOKED"));
+
+    assertThatThrownBy(() -> service.getRecording(
+            recording.id(), false, "transcriber1"))
+            .isInstanceOf(AccessDeniedException.class);
+
+    recordingCommunityRepository.save(relationship);
+
+    service.updateConsent(recording.id(), false, false, "committee1");
+
+    assertThatThrownBy(() -> service.getRecording(
+            recording.id(), false, "transcriber1"))
+            .isInstanceOf(AccessDeniedException.class);
+}
 }

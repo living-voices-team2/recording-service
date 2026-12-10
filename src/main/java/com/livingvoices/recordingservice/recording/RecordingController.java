@@ -31,7 +31,7 @@ public class RecordingController {
             jwt.getClaimAsStringList("roles") != null
             && jwt.getClaimAsStringList("roles").contains("committee");
 
-        return service.getRecording(id, isCommittee);
+        return service.getRecording(id, isCommittee, jwt.getClaimAsString("preferred_username"));
     }
 
     @PutMapping("{id}/consent")

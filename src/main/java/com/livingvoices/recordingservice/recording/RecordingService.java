@@ -15,11 +15,15 @@ public class RecordingService {
     private final RecordingRepository repository;
     private final LanguageRepository languageRepository;
     private final ApplicationEventPublisher events;
+    private final RecordingCommunityRepository recordingCommunityRepository;
+    private final CommunityUserRepository communityUserRepository;
 
-    public RecordingService(RecordingRepository repository, LanguageRepository languageRepository, ApplicationEventPublisher events) {
+    public RecordingService(RecordingRepository repository, LanguageRepository languageRepository, RecordingCommunityRepository recordingCommunityRepository, CommunityUserRepository communityUserRepository, ApplicationEventPublisher events) {
         this.repository = repository;
         this.languageRepository = languageRepository;
         this.events = events;
+        this.recordingCommunityRepository = recordingCommunityRepository;
+        this.communityUserRepository = communityUserRepository;
     }
 
     @Transactional
@@ -41,15 +45,29 @@ public class RecordingService {
         return saved;
     }
 
-    public Recording getRecording(long id, boolean isCommittee) {
-        var recording = repository.findById(id).orElseThrow(() -> new RecordingNotFoundException(id));
+    public Recording getRecording(long id, boolean isCommittee, String username) {
 
-        if (!RecordingAccess.canAccess(recording.consentGranted(),
-                recording.isPublic(), isCommittee)) {
-            throw new AccessDeniedException("Recording access denied");
-        }
+    var recording = repository.findById(id)
+            .orElseThrow(() -> new RecordingNotFoundException(id));
 
+    if (RecordingAccess.canAccess(recording.consentGranted(),
+            recording.isPublic(), isCommittee)) {
         return recording;
+    }
+
+    if (recording.consentGranted() && username != null) {
+        var communities = recordingCommunityRepository
+                .findByRecordingIdAndStatus(id, "APPROVED");
+
+        for (var community : communities) {
+            if (communityUserRepository.existsByCommunityIdAndUsername(
+                    community.communityId(), username)) {
+                return recording;
+            }
+        }
+    }
+
+    throw new AccessDeniedException("Recording access denied");
     }
 
     @Transactional
